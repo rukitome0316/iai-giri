@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>居合斬り</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Yuji+Syuku&family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<style>
+  :root{--ink:#14100c;--paper:#efe4cc;--paper2:#e2d2b0;--red:#c8102e;--sub:#6b5a44}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var(--ink);
+    font-family:"M PLUS Rounded 1c","Hiragino Maru Gothic ProN",system-ui,sans-serif}
+  .brush{font-family:"Yuji Syuku","Hiragino Mincho ProN","Yu Mincho",serif}
+  .hidden{display:none!important}
+
+  /* paper texture + sun */
+  .paper{position:fixed;inset:0;background:
+    radial-gradient(ellipse at 30% 20%,rgba(255,255,255,.45),transparent 55%),
+    radial-gradient(ellipse at 80% 90%,rgba(120,80,30,.18),transparent 60%),
+    linear-gradient(180deg,var(--paper),var(--paper2))}
+
+  /* ===== setup ===== */
+  #setup{position:fixed;inset:0;overflow-y:auto;display:flex;justify-content:center;z-index:2}
+  .sw{width:min(100%,520px);padding:18px 18px 28px}
+  .title{text-align:center;font-size:64px;line-height:1;margin:6px 0 2px;letter-spacing:6px}
+  .title .r{color:var(--red)}
+  .tag{text-align:center;color:var(--sub);font-size:13px;margin-bottom:14px}
+  .card{background:rgba(255,255,255,.45);border:1.5px solid rgba(20,16,12,.25);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+  .card h2{margin:0 0 8px;font-size:15px}
+  .names{display:flex;gap:8px}
+  .names input{flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1.5px solid rgba(20,16,12,.3);font-size:16px;font-family:inherit;background:#fffaf0;user-select:text;-webkit-user-select:text}
+  .names .vs{align-self:center;font-weight:800;color:var(--red)}
+  .seg{display:flex;gap:6px}
+  .seg button{flex:1;padding:10px 4px;font-size:14px;border-radius:10px;border:1.5px solid rgba(20,16,12,.3);background:#fffaf0;font-family:inherit;font-weight:800;color:var(--ink)}
+  .seg button.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+  .lbl{font-size:13px;color:var(--sub);margin:10px 0 6px}
+  .rules{margin:0;padding-left:18px;font-size:13px;line-height:1.75}
+  .rules b{color:var(--red)}
+  .big{display:block;width:100%;padding:14px;border:none;border-radius:14px;font-size:20px;font-weight:800;font-family:inherit;
+    background:var(--red);color:#fff;box-shadow:0 4px 0 #7a0a1c;letter-spacing:4px}
+  .big:active{transform:translateY(3px);box-shadow:0 1px 0 #7a0a1c}
+  .imgwarn{font-size:12px;color:var(--red);text-align:center;margin-top:8px}
+
+  /* ===== game (landscape) ===== */
+  #game{position:fixed;inset:0;z-index:3;touch-action:none;overflow:hidden}
+  .sun{position:absolute;left:50%;top:14%;width:34vh;height:34vh;transform:translateX(-50%);border-radius:50%;
+    background:radial-gradient(circle,#d8243c 0 58%,rgba(200,16,46,.55) 66%,transparent 72%);opacity:.9;transition:transform .4s,filter .4s}
+  #game.tense .sun{animation:sunPulse 1.6s ease-in-out infinite}
+  @keyframes sunPulse{50%{transform:translateX(-50%) scale(1.04);filter:brightness(1.1)}}
+  .ground{position:absolute;left:-5%;right:-5%;bottom:8%;height:5vh;
+    background:radial-gradient(ellipse at 50% 50%,rgba(20,16,12,.85),rgba(20,16,12,.55) 45%,transparent 72%);filter:blur(1px)}
+  .grass{position:absolute;left:0;right:0;bottom:0;height:10%;background:linear-gradient(0deg,rgba(20,16,12,.25),transparent)}
+
+  .hud{position:absolute;top:2.5vh;left:0;right:0;display:flex;justify-content:space-between;padding:0 4vw;pointer-events:none;z-index:6}
+  .pl{display:flex;flex-direction:column;gap:4px;min-width:30vw}
+  .pl.r{align-items:flex-end;text-align:right}
+  .pl .nm{font-size:5.2vh;font-weight:800;line-height:1}
+  .pl .dots{display:flex;gap:6px}
+  .pl .dots i{width:2.8vh;height:2.8vh;border-radius:50%;border:2px solid var(--ink);background:transparent}
+  .pl .dots i.on{background:var(--red);border-color:var(--red)}
+  .pl .hint{font-size:2.6vh;color:var(--sub)}
+
+  .sig{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);z-index:7;pointer-events:none;text-align:center;white-space:nowrap}
+  .sig .k{font-size:34vh;line-height:1;color:var(--ink);text-shadow:0 0 1px rgba(0,0,0,.3)}
+  .sig .k.red{color:var(--red)}
+  .sig .k.grey{color:rgba(20,16,12,.55)}
+  .sig .t{font-size:11vh;line-height:1.1}
+  .sig.show{animation:stamp .22s cubic-bezier(.2,1.8,.4,1) both}
+  .sig.fade{animation:sigOut .35s ease-in forwards}
+  @keyframes stamp{0%{transform:translate(-50%,-50%) scale(2.4);opacity:0}100%{transform:translate(-50%,-50%) scale(1);opacity:1}}
+  @keyframes sigOut{to{opacity:0;transform:translate(-50%,-50%) scale(.9)}}
+  .msg{position:absolute;left:50%;top:21%;transform:translate(-50%,-50%);z-index:8;pointer-events:none;text-align:center;white-space:nowrap}
+  .msg:not(:empty){background:rgba(239,228,204,.82);padding:1.2vh 4vh 1.6vh;border-radius:2vh;box-shadow:0 0 4vh rgba(239,228,204,.9)}
+  .msg .a{font-size:9vh;line-height:1.2}
+  .msg .b{font-size:3.4vh;color:var(--sub);margin-top:1vh}
+  .msg.pulse .b{animation:blinkT 1.2s infinite}
+  @keyframes blinkT{50%{opacity:.25}}
+
+  .sam{position:absolute;bottom:9%;height:58vh;z-index:4;transition:transform .14s cubic-bezier(.6,0,.2,1),opacity .4s;will-change:transform}
+  .sam img{height:100%;width:auto;display:block;pointer-events:none}
+  #samL{left:9%;transform-origin:50% 100%}
+  #samR{right:9%;transform-origin:50% 100%}
+  #samR img.mir,#samL img.mir{transform:scaleX(-1)}
+  .sam.lean{animation:breathe 2.4s ease-in-out infinite}
+  @keyframes breathe{50%{transform:translateY(.6vh)}}
+  .fallen{position:absolute;bottom:7%;height:24vh;z-index:3;opacity:0;transition:opacity .3s}
+  .fallen img{height:100%;width:auto;display:block}
+  .fallen.show{opacity:1;animation:thud .35s ease-out}
+  @keyframes thud{0%{transform:translateY(-6vh) rotate(-4deg)}70%{transform:translateY(.6vh)}100%{transform:none}}
+
+  .foul{position:absolute;top:22%;z-index:8;font-size:9vh;color:var(--red);pointer-events:none;transform:rotate(-8deg);
+    text-shadow:2px 2px 0 #fff;animation:stamp2 .3s cubic-bezier(.2,1.8,.4,1) both}
+  @keyframes stamp2{0%{transform:rotate(-8deg) scale(2.2);opacity:0}100%{transform:rotate(-8deg) scale(1);opacity:1}}
+
+  .flash{position:absolute;inset:0;background:#fff;z-index:9;pointer-events:none;animation:flash .35s ease-out forwards}
+  @keyframes flash{from{opacity:.95}to{opacity:0}}
+  .slash{position:absolute;left:-10%;right:-10%;top:46%;height:1.4vh;z-index:9;pointer-events:none;transform:rotate(-9deg) scaleX(0);transform-origin:var(--o,left);
+    background:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);border-radius:50%;animation:slash .18s ease-out forwards}
+  @keyframes slash{to{transform:rotate(-9deg) scaleX(1)}}
+  .slash.after{animation:slash .18s ease-out forwards,slashFade .6s .5s forwards}
+  @keyframes slashFade{to{opacity:0}}
+  #game.shake{animation:shake .4s}
+  @keyframes shake{20%{transform:translate(-1.2vw,.8vh)}40%{transform:translate(1vw,-.8vh)}60%{transform:translate(-.6vw,.4vh)}80%{transform:translate(.3vw,-.2vh)}}
+
+  /* feint props */
+  .crow{position:absolute;top:12%;z-index:5;width:12vh;height:6vh;pointer-events:none;animation:crow 2.2s linear forwards}
+  @keyframes crow{from{left:-15%}to{left:110%}}
+  .crow svg{width:100%;height:100%;animation:flap .25s infinite alternate}
+  @keyframes flap{to{transform:scaleY(.55)}}
+  .leaf{position:absolute;top:-8%;z-index:5;font-size:7vh;pointer-events:none;animation:leaf 3s ease-in forwards}
+  @keyframes leaf{0%{transform:translate(0,0) rotate(0)}100%{transform:translate(var(--dx),115vh) rotate(540deg)}}
+  .edge{position:absolute;inset:0;z-index:5;pointer-events:none;box-shadow:inset 0 0 6vh var(--c);animation:edge .5s ease-out forwards}
+  @keyframes edge{from{opacity:1}to{opacity:0}}
+
+  .ctrlBtns{position:absolute;bottom:2vh;left:50%;transform:translateX(-50%);display:flex;gap:10px;z-index:10}
+  .ctrlBtns button{font-family:inherit;font-weight:800;font-size:2.8vh;padding:1vh 2.2vh;border-radius:999px;border:1.5px solid rgba(20,16,12,.35);background:rgba(255,250,240,.75);color:var(--ink)}
+  .ctrlBtns .main{background:var(--red);color:#fff;border-color:var(--red)}
+
+  /* rotate overlay */
+  #rotate{position:fixed;inset:0;z-index:20;background:var(--paper);display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:20px}
+  #rotate .ph{width:70px;height:120px;border:5px solid var(--ink);border-radius:14px;position:relative;animation:rot 2s ease-in-out infinite}
+  #rotate .ph::after{content:"";position:absolute;left:50%;bottom:8px;width:16px;height:4px;margin-left:-8px;border-radius:2px;background:var(--ink)}
+  @keyframes rot{0%,20%{transform:rotate(0)}50%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
+  #rotate b{font-size:20px}
+  @media (orientation:portrait){ body.playing #rotate{display:flex} }
+</style>
+</head>
+<body>
+<div class="paper"></div>
+
+<!-- ===== setup ===== -->
+<section id="setup">
+  <div class="sw">
+    <div class="title brush">居合<span class="r">斬</span>り</div>
+    <div class="tag">「斬」が出た瞬間に、相手より早く斬れ。</div>
+    <div class="card">
+      <h2>対戦する二人</h2>
+      <div class="names"><input id="n1" maxlength="8" placeholder="左の侍"><span class="vs">VS</span><input id="n2" maxlength="8" placeholder="右の侍"></div>
+    </div>
+    <div class="card">
+      <h2>設定</h2>
+      <div class="lbl">勝負</div>
+      <div class="seg" id="segWin"><button data-v="1">一本勝負</button><button data-v="2" class="on">二本先取</button><button data-v="3">三本先取</button></div>
+      <div class="lbl">難しさ（フェイントの数と意地悪さ）</div>
+      <div class="seg" id="segLv"><button data-v="1">初級</button><button data-v="2" class="on">中級</button><button data-v="3">上級</button></div>
+    </div>
+    <div class="card">
+      <h2>あそびかた</h2>
+      <ul class="rules">
+        <li>スマホを<b>横向き</b>にして、二人で画面の左右を持つ</li>
+        <li>自分の側の画面のどこかをタップすると斬りかかる</li>
+        <li>真ん中に赤い<b>「斬」</b>が出たら、先にタップした方の勝ち</li>
+        <li>「斬」が出る前にタップしたら<b>お手つき</b>で負け</li>
+        <li>似た漢字・物音・カラス・光など、フェイントに注意</li>
+      </ul>
+    </div>
+    <button class="big" id="startBtn">いざ、勝負</button>
+    <div class="imgwarn hidden" id="imgWarn">侍の画像を読み込めませんでした</div>
+  </div>
+</section>
+
+<!-- ===== game ===== -->
+<section id="game" class="hidden">
+  <div class="sun"></div>
+  <div class="ground"></div>
+  <div class="grass"></div>
+  <div class="hud">
+    <div class="pl"><div class="nm brush" id="nmL">左</div><div class="dots" id="dotsL"></div><div class="hint">左半分をタップ</div></div>
+    <div class="pl r"><div class="nm brush" id="nmR">右</div><div class="dots" id="dotsR"></div><div class="hint">右半分をタップ</div></div>
+  </div>
+  <div class="sam" id="samL"><img id="imgL" alt=""></div>
+  <div class="sam" id="samR"><img id="imgR" class="mir" alt=""></div>
+  <div class="fallen" id="fallenL"><img id="fimgL" alt=""></div>
+  <div class="fallen" id="fallenR"><img id="fimgR" alt=""></div>
+  <div class="sig hidden" id="sig"></div>
+  <div class="msg" id="msg"></div>
+  <div class="ctrlBtns" id="ctrl"></div>
+</section>
+
+<div id="rotate"><div class="ph"></div><b>スマホを横向きにしてください</b><div style="color:var(--sub);font-size:14px">横画面で、二人で左右を持って遊びます</div></div>
+
+<script>
+(() => {
+  /* ---------- config ---------- */
+  const SHEET="AdobeStock_1640645553.jpeg";   // samurai sprite sheet
+  const FALLEN="%E5%A2%A8%E7%B5%B5%E3%81%AE%E5%80%92%E3%82%8C%E3%81%9F%E4%BE%8D%E3%81%A8%E5%88%80.png";                   // fallen samurai (transparent png)
+  const CROP={ ready:[.660,.021,.751,.240], slash:[.124,.278,.270,.486] };   // fractions of the sheet
+  const LV={
+    1:{wait:[3,6],  feints:[1,2], types:["crow","leaf","drum","textGrey"]},
+    2:{wait:[4,8],  feints:[2,4], types:["crow","leaf","drum","clap","flash","textGrey","textRedLook","edge"]},
+    3:{wait:[4,10], feints:[3,6], types:["crow","leaf","drum","clap","flash","textGrey","textRedLook","edge","fakeSignal","zanRanai","shake"]}
+  };
+  const LOOK=["暫","斯","新","折","析","軒","漸"];
+  const GREY=["待","まだ","構え","静","…","風"];
+
+  const $=id=>document.getElementById(id);
+  const G={names:["",""],need:2,lv:2,score:[0,0],state:"idle",sigAt:0,timers:[],sprites:{}};
+
+  /* ---------- sprites: cut from the sheet, white -> transparent ---------- */
+  function loadImg(src){ return new Promise((ok,ng)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=ng; i.src=src; }); }
+  async function prepSprites(){
+    const sheet=await loadImg(SHEET);
+    const W=sheet.naturalWidth,H=sheet.naturalHeight;
+    for(const k in CROP){
+      const [a,b,c,d]=CROP[k], sx=Math.round(a*W), sy=Math.round(b*H), sw=Math.round((c-a)*W), sh=Math.round((d-b)*H);
+      const cv=document.createElement("canvas"); cv.width=sw; cv.height=sh;
+      const ctx=cv.getContext("2d"); ctx.drawImage(sheet,sx,sy,sw,sh,0,0,sw,sh);
+      const im=ctx.getImageData(0,0,sw,sh), p=im.data;
+      for(let i=0;i<p.length;i+=4){
+        const m=Math.min(p[i],p[i+1],p[i+2]);           // white-ish -> transparent, soft edge
+        const a2=m>235?0:m>170?Math.round((235-m)/65*255):255;
+        p[i+3]=Math.min(p[i+3],a2);
+        if(a2<255){ p[i]=p[i+1]=p[i+2]=20; }           // keep edges ink-coloured
+      }
+      ctx.putImageData(im,0,0);
+      G.sprites[k]=cv.toDataURL("image/png");
+    }
+    G.sprites.fallen=FALLEN;
+    $("fimgL").src=FALLEN; $("fimgR").src=FALLEN;
+  }
+  const spritesReady=prepSprites().catch(e=>{ console.warn(e); $("imgWarn").classList.remove("hidden"); });
+
+  /* ---------- sound ---------- */
+  let ac,wind;
+  function audio(){ if(!ac) ac=new (window.AudioContext||window.webkitAudioContext)(); if(ac.state==="suspended") ac.resume(); return ac; }
+  function tone(f,d,type="sine",v=.2,f2,delay=0){
+    try{ const a=audio(),t=a.currentTime+delay,o=a.createOscillator(),g=a.createGain(); o.type=type; o.frequency.setValueAtTime(f,t);
+      if(f2) o.frequency.exponentialRampToValueAtTime(f2,t+d);
+      g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(.001,t+d); o.connect(g).connect(a.destination); o.start(t); o.stop(t+d); }catch(e){}
+  }
+  function noise(d,v,type="lowpass",freq=1000,delay=0,q=1){
+    try{ const a=audio(),t=a.currentTime+delay,len=Math.floor(a.sampleRate*d),buf=a.createBuffer(1,len,a.sampleRate),c=buf.getChannelData(0);
+      for(let i=0;i<len;i++) c[i]=(Math.random()*2-1)*Math.pow(1-i/len,2);
+      const s=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain(); f.type=type; f.frequency.value=freq; f.Q.value=q; g.gain.value=v;
+      s.buffer=buf; s.connect(f).connect(g).connect(a.destination); s.start(t); }catch(e){}
+  }
+  function windStart(){
+    try{ const a=audio(); if(wind) return;
+      const len=a.sampleRate*2,buf=a.createBuffer(1,len,a.sampleRate),c=buf.getChannelData(0); for(let i=0;i<len;i++) c[i]=Math.random()*2-1;
+      const s=a.createBufferSource(); s.buffer=buf; s.loop=true; const f=a.createBiquadFilter(); f.type="bandpass"; f.frequency.value=500; f.Q.value=.6;
+      const g=a.createGain(); g.gain.value=0; s.connect(f).connect(g).connect(a.destination); s.start();
+      g.gain.linearRampToValueAtTime(.05,a.currentTime+1.5); wind={s,g}; }catch(e){}
+  }
+  function windStop(){ try{ if(!wind) return; const a=audio(); wind.g.gain.linearRampToValueAtTime(0,a.currentTime+.3); const w=wind; setTimeout(()=>w.s.stop(),400); wind=null; }catch(e){} }
+  const sfx={
+    drum:()=>{tone(70,.5,"sine",.7,45); noise(.12,.3,"lowpass",300);},
+    clap:()=>{noise(.08,.6,"highpass",1800); tone(900,.05,"square",.08);},
+    crow:()=>{tone(700,.18,"sawtooth",.12,420); tone(680,.2,"sawtooth",.12,400,.28);},
+    zan:()=>{noise(.5,.8,"highpass",3000); tone(2400,.6,"sine",.18,3600); tone(60,.7,"sine",.8,35); noise(.25,.6,"lowpass",500);},
+    fake:()=>{noise(.35,.5,"highpass",2600); tone(2200,.4,"sine",.12,3000);},
+    whoosh:()=>noise(.25,.9,"bandpass",1400,0,.8),
+    hit:()=>{noise(.2,.8,"lowpass",900); tone(110,.3,"sine",.5,50);},
+    thud:()=>{tone(80,.35,"sine",.6,40); noise(.15,.3,"lowpass",250);},
+    foul:()=>{tone(300,.25,"square",.15,150);},
+    tick:()=>tone(1200,.03,"square",.05)
+  };
+  const vib=p=>{ if(navigator.vibrate) try{navigator.vibrate(p);}catch(e){} };
+
+  /* ---------- setup ---------- */
+  function seg(id,key){ $(id).querySelectorAll("button").forEach(b=>b.onclick=()=>{ $(id).querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b)); G[key]=+b.dataset.v; }); }
+  seg("segWin","need"); seg("segLv","lv");
+
+  $("startBtn").onclick=async()=>{
+    audio();
+    G.names=[$("n1").value.trim()||"左の侍",$("n2").value.trim()||"右の侍"];
+    G.score=[0,0];
+    try{ const el=document.documentElement; if(el.requestFullscreen) await el.requestFullscreen(); if(screen.orientation&&screen.orientation.lock) await screen.orientation.lock("landscape"); }catch(e){}
+    await spritesReady;
+    $("setup").classList.add("hidden"); $("game").classList.remove("hidden"); document.body.classList.add("playing");
+    $("nmL").textContent=G.names[0]; $("nmR").textContent=G.names[1];
+    renderDots(); resetStage(); readyScreen();
+  };
+  function backToSetup(){
+    clearTimers(); windStop(); G.state="idle";
+    $("game").classList.add("hidden"); $("setup").classList.remove("hidden"); document.body.classList.remove("playing");
+    try{ if(document.fullscreenElement) document.exitFullscreen(); }catch(e){}
+  }
+
+  function renderDots(){
+    ["L","R"].forEach((s,i)=>{ const d=$("dots"+s); d.innerHTML=""; for(let k=0;k<G.need;k++){ const e=document.createElement("i"); if(k<G.score[i]) e.className="on"; d.append(e);} });
+  }
+  function resetStage(){
+    const L=$("samL"),R=$("samR");
+    [L,R].forEach(e=>{ e.style.transition="none"; e.style.transform=""; e.style.opacity=1; e.classList.add("lean"); });
+    void L.offsetWidth; L.style.transition=""; R.style.transition="";
+    $("imgL").src=G.sprites.ready||""; $("imgR").src=G.sprites.ready||"";
+    $("imgL").classList.remove("mir"); $("imgR").classList.add("mir");
+    ["fallenL","fallenR"].forEach(id=>$(id).classList.remove("show"));
+    document.querySelectorAll(".foul,.slash,.crow,.leaf,.edge,.flash").forEach(e=>e.remove());
+    $("sig").className="sig hidden"; $("sig").innerHTML="";
+    $("game").classList.remove("tense");
+  }
+  function setMsg(a,b,pulse){ $("msg").innerHTML=(a?"<div class='a brush'>"+a+"</div>":"")+(b?"<div class='b'>"+b+"</div>":""); $("msg").className="msg"+(pulse?" pulse":""); }
+  function setCtrl(btns){ const c=$("ctrl"); c.innerHTML=""; btns.forEach(([t,fn,main])=>{ const b=document.createElement("button"); b.textContent=t; if(main) b.className="main";
+    b.addEventListener("pointerdown",e=>{ e.stopPropagation(); }); b.onclick=e=>{ e.stopPropagation(); fn(); }; c.append(b); }); }
+
+  function readyScreen(){
+    G.state="ready"; resetStage();
+    const r=G.score[0]+G.score[1]+1;
+    setMsg("第"+["一","二","三","四","五","六","七","八","九"][Math.min(r-1,8)]+"戦","画面をタップして始める",true);
+    setCtrl([["やめる",backToSetup]]);
+    G.readyAt=performance.now();
+  }
+
+  /* ---------- round ---------- */
+  function clearTimers(){ G.timers.forEach(t=>clearTimeout(t)); G.timers=[]; }
+  function later(ms,fn){ G.timers.push(setTimeout(fn,ms)); }
+  const rand=(a,b)=>a+Math.random()*(b-a);
+  const pick=a=>a[Math.floor(Math.random()*a.length)];
+
+  function startRound(){
+    G.state="kamae"; setCtrl([]);
+    setMsg("構え","",false); sfx.drum(); windStart();
+    later(1300,()=>{
+      setMsg("",""); G.state="wait"; $("game").classList.add("tense");
+      const cfg=LV[G.lv], T=rand(cfg.wait[0],cfg.wait[1])*1000;
+      const n=Math.round(rand(cfg.feints[0],cfg.feints[1]+.49));
+      const times=[]; for(let i=0;i<n;i++) times.push(rand(700,T-700));
+      times.sort((a,b)=>a-b);
+      let last=-9999; times.forEach(t=>{ if(t-last<650) return; last=t; later(t,()=>{ if(G.state==="wait") feint(pick(cfg.types)); }); });
+      later(T,signal);
+    });
+  }
+
+  function showSig(html,cls,ms){
+    const s=$("sig"); s.innerHTML=html; s.className="sig"; void s.offsetWidth; s.className="sig show"+(cls?" "+cls:"");
+    if(ms) later(ms,()=>{ if(G.state==="wait"){ s.className="sig fade"; later(350,()=>{ if(G.state==="wait") s.className="sig hidden"; }); } });
+  }
+  function feint(type){
+    const g=$("game");
+    switch(type){
+      case "crow":{ const c=document.createElement("div"); c.className="crow"; c.innerHTML="<svg viewBox='0 0 100 50'><path d='M2 20 Q25 0 48 24 Q52 18 56 24 Q78 0 98 20 Q78 14 58 30 Q52 36 46 30 Q24 14 2 20Z' fill='#14100c'/></svg>"; g.append(c); sfx.crow(); setTimeout(()=>c.remove(),2300); break; }
+      case "leaf":{ const l=document.createElement("div"); l.className="leaf"; l.textContent=pick(["🍁","🍂"]); l.style.left=rand(25,75)+"%"; l.style.setProperty("--dx",rand(-20,20)+"vw"); g.append(l); setTimeout(()=>l.remove(),3100); break; }
+      case "drum": sfx.drum(); vib(30); break;
+      case "clap": sfx.clap(); break;
+      case "flash":{ const f=document.createElement("div"); f.className="flash"; g.append(f); setTimeout(()=>f.remove(),400); break; }
+      case "edge":{ const e=document.createElement("div"); e.className="edge"; e.style.setProperty("--c","rgba(200,16,46,.6)"); g.append(e); sfx.tick(); setTimeout(()=>e.remove(),550); break; }
+      case "shake": g.classList.remove("shake"); void g.offsetWidth; g.classList.add("shake"); sfx.drum(); break;
+      case "textGrey": showSig("<div class='t brush' style='color:rgba(20,16,12,.6)'>"+pick(GREY)+"</div>","",650); break;
+      case "textRedLook": showSig("<div class='k brush red'>"+pick(LOOK)+"</div>","",420); break;
+      case "fakeSignal":{ const f=document.createElement("div"); f.className="flash"; g.append(f); setTimeout(()=>f.remove(),400); sfx.fake(); vib(40);
+        showSig("<div class='k brush red'>"+pick(LOOK)+"</div>","",420); break; }
+      case "zanRanai": showSig("<div class='t brush'><span style='color:var(--red);font-size:22vh;vertical-align:-6vh'>斬</span>らない</div>","",900); break;
+    }
+  }
+
+  function signal(){
+    if(G.state!=="wait") return;
+    G.state="go";
+    const s=$("sig"); s.innerHTML="<div class='k brush red'>斬</div>"; s.className="sig"; void s.offsetWidth; s.className="sig show";
+    const f=document.createElement("div"); f.className="flash"; $("game").append(f); setTimeout(()=>f.remove(),400);
+    sfx.zan(); vib(60);
+    requestAnimationFrame(()=>{ G.sigAt=performance.now(); });
+    G.sigAt=performance.now();
+    later(3000,()=>{ if(G.state==="go") draw(); });
+  }
+
+  /* ---------- input ---------- */
+  $("game").addEventListener("pointerdown",e=>{
+    e.preventDefault();
+    const side = e.clientX < window.innerWidth/2 ? 0 : 1;
+    if(G.state==="ready"){ if(performance.now()-G.readyAt>400) startRound(); return; }
+    if(G.state==="next"){ if(performance.now()-G.nextAt>700) afterRound(); return; }
+    if(G.state==="kamae"||G.state==="wait"){ foul(side); return; }
+    if(G.state==="go"){ win(side, performance.now()-G.sigAt); return; }
+  });
+
+  function foul(side){
+    G.state="done"; clearTimers(); windStop(); sfx.foul(); vib([80,40,80]);
+    $("game").classList.remove("tense");
+    const fl=document.createElement("div"); fl.className="foul brush"; fl.textContent="お手つき";
+    if(side===0) fl.style.left="8%"; else fl.style.right="8%";
+    $("game").append(fl);
+    $("sig").className="sig hidden";
+    setTimeout(()=>strike(1-side, null, true),700);
+  }
+  function win(side,ms){ G.state="done"; clearTimers(); windStop(); strike(side, ms, false); }
+
+  function strike(winner, ms, byFoul){
+    const g=$("game"), loser=1-winner;
+    const W=$(winner===0?"samL":"samR"), L=$(loser===0?"samL":"samR");
+    const wImg=$(winner===0?"imgL":"imgR");
+    $("sig").className="sig hidden"; setMsg("","");
+    // dash through
+    sfx.whoosh(); vib(50);
+    wImg.src=G.sprites.slash||wImg.src;
+    W.classList.remove("lean"); L.classList.remove("lean");
+    const wRect=W.getBoundingClientRect();
+    // run through to just past the middle (the winner stays on screen)
+    const target = window.innerWidth*(winner===0?.60:.40);
+    const dx = target - (wRect.left+wRect.width/2);
+    W.style.transform="translateX("+dx+"px)";
+    const sl=document.createElement("div"); sl.className="slash after"; sl.style.setProperty("--o",winner===0?"left":"right"); g.append(sl);
+    setTimeout(()=>{
+      const f=document.createElement("div"); f.className="flash"; g.append(f); setTimeout(()=>f.remove(),400);
+      g.classList.remove("shake"); void g.offsetWidth; g.classList.add("shake"); sfx.hit();
+    },140);
+    // loser falls
+    setTimeout(()=>{
+      L.style.transition="transform .45s cubic-bezier(.5,0,.8,.4),opacity .25s .35s";
+      L.style.transform="rotate("+(loser===0?-8:8)+"deg) translateY(4vh)";
+      setTimeout(()=>{ L.style.opacity=0; },350);
+      setTimeout(()=>{
+        const fb=$(loser===0?"fallenL":"fallenR"), fi=$(loser===0?"fimgL":"fimgR");
+        // place the fallen body where the loser stood; head toward the attacker side
+        fb.style.left=""; fb.style.right="";
+        if(loser===0){ fb.style.left="3%"; fi.style.transform="scaleX(-1)"; } else { fb.style.right="3%"; fi.style.transform="none"; }
+        fb.classList.add("show"); sfx.thud(); vib(30);
+      },700);
+    },900);
+    // result
+    G.score[winner]++;
+    setTimeout(()=>{
+      renderDots();
+      const done=G.score[winner]>=G.need;
+      const time = ms!=null ? (ms/1000).toFixed(3)+" 秒" : "相手のお手つき";
+      if(done){
+        setMsg(esc(G.names[winner])+" の勝ち",time+"　／　"+esc(G.names[loser])+" さんが一杯",false);
+        G.state="match";
+        setCtrl([["もう一勝負",()=>{ G.score=[0,0]; renderDots(); readyScreen(); },true],["設定へ",backToSetup]]);
+      }else{
+        setMsg(esc(G.names[winner])+" 一本",time+"　・　画面をタップして次へ",true);
+        G.state="next"; G.nextAt=performance.now();
+        setCtrl([["やめる",backToSetup]]);
+      }
+    },1900);
+  }
+  function draw(){
+    G.state="next"; G.nextAt=performance.now(); windStop(); $("game").classList.remove("tense");
+    $("sig").className="sig hidden";
+    setMsg("引き分け","どちらも斬らず…画面をタップして次へ",true);
+  }
+  function afterRound(){ readyScreen(); }
+  function esc(s){ return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+  document.addEventListener("contextmenu",e=>e.preventDefault());
+})();
+</script>
+</body>
+</html>
