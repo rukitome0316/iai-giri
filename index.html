@@ -80,14 +80,14 @@
   .msg.pulse .b{animation:blinkT 1.2s infinite}
   @keyframes blinkT{50%{opacity:.25}}
 
-  .sam{position:absolute;bottom:9%;height:58vh;z-index:4;transition:transform .14s cubic-bezier(.6,0,.2,1),opacity .4s;will-change:transform}
-  .sam img{height:100%;width:auto;display:block;pointer-events:none}
+  .sam{position:absolute;bottom:9%;height:58vh;display:flex;align-items:flex-end;z-index:4;transition:transform .14s cubic-bezier(.6,0,.2,1),opacity .4s;will-change:transform}
+  .sam img{height:100%;width:auto;display:block;pointer-events:none;flex:none}
   #samL{left:9%;transform-origin:50% 100%}
   #samR{right:9%;transform-origin:50% 100%}
   #samR img.mir,#samL img.mir{transform:scaleX(-1)}
   .sam.lean{animation:breathe 2.4s ease-in-out infinite}
   @keyframes breathe{50%{transform:translateY(.6vh)}}
-  .fallen{position:absolute;bottom:7%;height:24vh;z-index:3;opacity:0;transition:opacity .3s}
+  .fallen{position:absolute;bottom:9%;height:22vh;z-index:3;opacity:0;transition:opacity .3s}
   .fallen img{height:100%;width:auto;display:block}
   .fallen.show{opacity:1;animation:thud .35s ease-out}
   @keyframes thud{0%{transform:translateY(-6vh) rotate(-4deg)}70%{transform:translateY(.6vh)}100%{transform:none}}
@@ -186,9 +186,14 @@
 <script>
 (() => {
   /* ---------- config ---------- */
-  const SHEET="AdobeStock_1640645553.jpeg";   // samurai sprite sheet
-  const FALLEN="%E5%A2%A8%E7%B5%B5%E3%81%AE%E5%80%92%E3%82%8C%E3%81%9F%E4%BE%8D%E3%81%A8%E5%88%80.png";                   // fallen samurai (transparent png)
-  const CROP={ ready:[.660,.021,.751,.240], slash:[.124,.278,.270,.486] };   // fractions of the sheet
+  const SHEET="87f7cebd-6c05-40e6-b181-bf7d2d2326e8.png";   // original samurai sheet (transparent png, 1536x1024)
+  const SE_SLASH="%E5%89%A3%E3%81%A7%E6%96%AC%E3%82%8B1.mp3";
+  const SE_FALL="%E3%83%90%E3%82%BF%E3%83%B3%E3%81%A8%E5%80%92%E3%82%8C%E3%82%8B.mp3";
+  const SE_CROW="%E3%83%8F%E3%82%B7%E3%83%9C%E3%82%BD%E3%82%AC%E3%83%A9%E3%82%B9%E3%81%AE%E9%B3%B4%E3%81%8D%E5%A3%B0.mp3";
+  // pixel boxes in the sheet: [x1,y1,x2,y2]; bottoms sit on the feet so poses line up
+  const CROP={ ready:[107,75,428,468], raise:[601,23,877,463], slash:[1032,114,1526,462],
+               stand:[128,553,431,987], kneel:[541,714,911,985], lying:[1016,834,1498,988] };
+  const REF_H=393;   // height of the "ready" crop = 100% of the samurai box
   const LV={
     1:{wait:[3,6],  feints:[1,2], types:["crow","leaf","drum","textGrey"]},
     2:{wait:[4,8],  feints:[2,4], types:["crow","leaf","drum","clap","flash","textGrey","textRedLook","edge"]},
@@ -198,15 +203,17 @@
   const GREY=["待","まだ","構え","静","…","風"];
 
   const $=id=>document.getElementById(id);
-  const G={names:["",""],need:2,lv:2,score:[0,0],state:"idle",sigAt:0,timers:[],sprites:{}};
+  const G={names:["",""],need:2,lv:2,score:[0,0],state:"idle",sigAt:0,timers:[],sprites:{},size:{}};
 
   /* ---------- sprites: cut from the sheet, white -> transparent ---------- */
   function loadImg(src){ return new Promise((ok,ng)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=ng; i.src=src; }); }
   async function prepSprites(){
     const sheet=await loadImg(SHEET);
     const W=sheet.naturalWidth,H=sheet.naturalHeight;
+    const f=W/1536;
     for(const k in CROP){
-      const [a,b,c,d]=CROP[k], sx=Math.round(a*W), sy=Math.round(b*H), sw=Math.round((c-a)*W), sh=Math.round((d-b)*H);
+      const [a,b,c,d]=CROP[k], sx=Math.round(a*f), sy=Math.round(b*f), sw=Math.round((c-a)*f), sh=Math.round((d-b)*f);
+      G.size[k]=(d-b)/REF_H;
       const cv=document.createElement("canvas"); cv.width=sw; cv.height=sh;
       const ctx=cv.getContext("2d"); ctx.drawImage(sheet,sx,sy,sw,sh,0,0,sw,sh);
       const im=ctx.getImageData(0,0,sw,sh), p=im.data;
@@ -219,9 +226,10 @@
       ctx.putImageData(im,0,0);
       G.sprites[k]=cv.toDataURL("image/png");
     }
-    G.sprites.fallen=FALLEN;
-    $("fimgL").src=FALLEN; $("fimgR").src=FALLEN;
+    $("fimgL").src=G.sprites.lying; $("fimgR").src=G.sprites.lying;
+    $("fallenL").style.height=$("fallenR").style.height=(58*G.size.lying)+"vh";
   }
+  function pose(img,k){ if(!G.sprites[k]) return; img.src=G.sprites[k]; img.style.height=(G.size[k]*100)+"%"; }
   const spritesReady=prepSprites().catch(e=>{ console.warn(e); $("imgWarn").classList.remove("hidden"); });
 
   /* ---------- sound ---------- */
@@ -258,6 +266,15 @@
     foul:()=>{tone(300,.25,"square",.15,150);},
     tick:()=>tone(1200,.03,"square",.05)
   };
+  // recorded sound effects (fall back to the synth if they fail to load)
+  const SE={};
+  async function loadSE(){
+    const a=audio();
+    for(const [k,u] of [["slash",SE_SLASH],["crow",SE_CROW],["fall",SE_FALL]]){
+      try{ const b=await (await fetch(u)).arrayBuffer(); SE[k]=await new Promise((ok,ng)=>a.decodeAudioData(b,ok,ng)); }catch(e){ console.warn("SE",k,e); }
+    }
+  }
+  function playSE(k,v=1){ try{ const a=audio(),b=SE[k]; if(!b) return false; const s=a.createBufferSource(),g=a.createGain(); g.gain.value=v; s.buffer=b; s.connect(g).connect(a.destination); s.start(); return true; }catch(e){ return false; } }
   const vib=p=>{ if(navigator.vibrate) try{navigator.vibrate(p);}catch(e){} };
 
   /* ---------- setup ---------- */
@@ -265,7 +282,7 @@
   seg("segWin","need"); seg("segLv","lv");
 
   $("startBtn").onclick=async()=>{
-    audio();
+    audio(); if(!G.seLoading) G.seLoading=loadSE();
     G.names=[$("n1").value.trim()||"左の侍",$("n2").value.trim()||"右の侍"];
     G.score=[0,0];
     try{ const el=document.documentElement; if(el.requestFullscreen) await el.requestFullscreen(); if(screen.orientation&&screen.orientation.lock) await screen.orientation.lock("landscape"); }catch(e){}
@@ -287,7 +304,7 @@
     const L=$("samL"),R=$("samR");
     [L,R].forEach(e=>{ e.style.transition="none"; e.style.transform=""; e.style.opacity=1; e.classList.add("lean"); });
     void L.offsetWidth; L.style.transition=""; R.style.transition="";
-    $("imgL").src=G.sprites.ready||""; $("imgR").src=G.sprites.ready||"";
+    pose($("imgL"),"stand"); pose($("imgR"),"stand");
     $("imgL").classList.remove("mir"); $("imgR").classList.add("mir");
     ["fallenL","fallenR"].forEach(id=>$(id).classList.remove("show"));
     document.querySelectorAll(".foul,.slash,.crow,.leaf,.edge,.flash").forEach(e=>e.remove());
@@ -315,6 +332,7 @@
   function startRound(){
     G.state="kamae"; setCtrl([]);
     setMsg("構え","",false); sfx.drum(); windStart();
+    pose($("imgL"),"ready"); pose($("imgR"),"ready");
     later(1300,()=>{
       setMsg("",""); G.state="wait"; $("game").classList.add("tense");
       const cfg=LV[G.lv], T=rand(cfg.wait[0],cfg.wait[1])*1000;
@@ -333,7 +351,7 @@
   function feint(type){
     const g=$("game");
     switch(type){
-      case "crow":{ const c=document.createElement("div"); c.className="crow"; c.innerHTML="<svg viewBox='0 0 100 50'><path d='M2 20 Q25 0 48 24 Q52 18 56 24 Q78 0 98 20 Q78 14 58 30 Q52 36 46 30 Q24 14 2 20Z' fill='#14100c'/></svg>"; g.append(c); sfx.crow(); setTimeout(()=>c.remove(),2300); break; }
+      case "crow":{ const c=document.createElement("div"); c.className="crow"; c.innerHTML="<svg viewBox='0 0 100 50'><path d='M2 20 Q25 0 48 24 Q52 18 56 24 Q78 0 98 20 Q78 14 58 30 Q52 36 46 30 Q24 14 2 20Z' fill='#14100c'/></svg>"; g.append(c); if(!playSE("crow",.9)) sfx.crow(); setTimeout(()=>c.remove(),2300); break; }
       case "leaf":{ const l=document.createElement("div"); l.className="leaf"; l.textContent=pick(["🍁","🍂"]); l.style.left=rand(25,75)+"%"; l.style.setProperty("--dx",rand(-20,20)+"vw"); g.append(l); setTimeout(()=>l.remove(),3100); break; }
       case "drum": sfx.drum(); vib(30); break;
       case "clap": sfx.clap(); break;
@@ -386,8 +404,8 @@
     const wImg=$(winner===0?"imgL":"imgR");
     $("sig").className="sig hidden"; setMsg("","");
     // dash through
-    sfx.whoosh(); vib(50);
-    wImg.src=G.sprites.slash||wImg.src;
+    if(!playSE("slash")) sfx.whoosh(); vib(50);
+    pose(wImg,"slash");
     W.classList.remove("lean"); L.classList.remove("lean");
     const wRect=W.getBoundingClientRect();
     // run through to just past the middle (the winner stays on screen)
@@ -401,16 +419,16 @@
     },140);
     // loser falls
     setTimeout(()=>{
-      L.style.transition="transform .45s cubic-bezier(.5,0,.8,.4),opacity .25s .35s";
-      L.style.transform="rotate("+(loser===0?-8:8)+"deg) translateY(4vh)";
-      setTimeout(()=>{ L.style.opacity=0; },350);
+      // drop to one knee...
+      pose($(loser===0?"imgL":"imgR"),"kneel"); sfx.thud();
+      // ...then collapse
       setTimeout(()=>{
+        L.style.transition="opacity .2s"; L.style.opacity=0;
         const fb=$(loser===0?"fallenL":"fallenR"), fi=$(loser===0?"fimgL":"fimgR");
-        // place the fallen body where the loser stood; head toward the attacker side
         fb.style.left=""; fb.style.right="";
-        if(loser===0){ fb.style.left="3%"; fi.style.transform="scaleX(-1)"; } else { fb.style.right="3%"; fi.style.transform="none"; }
-        fb.classList.add("show"); sfx.thud(); vib(30);
-      },700);
+        if(loser===0){ fb.style.left="5%"; fi.style.transform="none"; } else { fb.style.right="5%"; fi.style.transform="scaleX(-1)"; }
+        fb.classList.add("show"); if(!playSE("fall")) sfx.thud(); vib(30);
+      },650);
     },900);
     // result
     G.score[winner]++;
